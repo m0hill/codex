@@ -2569,12 +2569,11 @@ impl ChatWidget {
         self.notify(Notification::ExecApprovalRequested { command });
 
         let request = ApprovalRequest::Exec {
-            id: ev.effective_approval_id(),
+            id: ev.call_id,
             command: ev.command,
             reason: ev.reason,
             network_approval_context: ev.network_approval_context,
             proposed_execpolicy_amendment: ev.proposed_execpolicy_amendment,
-            proposed_network_policy_amendments: ev.proposed_network_policy_amendments,
             additional_permissions: ev.additional_permissions,
         };
         self.bottom_pane
@@ -2780,7 +2779,10 @@ impl ChatWidget {
             settings: fallback_default,
         };
 
-        let active_cell = Some(Self::placeholder_session_header_cell(&config));
+        let active_cell = Some(Self::placeholder_session_header_cell(
+            &config,
+            Some(header_model.as_str()),
+        ));
 
         let current_cwd = Some(config.cwd.clone());
         let queued_message_edit_binding =
@@ -2957,7 +2959,10 @@ impl ChatWidget {
             settings: fallback_default,
         };
 
-        let active_cell = Some(Self::placeholder_session_header_cell(&config));
+        let active_cell = Some(Self::placeholder_session_header_cell(
+            &config,
+            Some(header_model.as_str()),
+        ));
         let current_cwd = Some(config.cwd.clone());
 
         let queued_message_edit_binding =
@@ -4643,10 +4648,6 @@ impl ChatWidget {
             .map(|m| m.text.clone())
             .collect();
         self.bottom_pane.set_queued_user_messages(messages);
-    }
-
-    pub(crate) fn set_pending_thread_approvals(&mut self, threads: Vec<String>) {
-        self.bottom_pane.set_pending_thread_approvals(threads);
     }
 
     pub(crate) fn add_diff_in_progress(&mut self) {
@@ -6897,10 +6898,17 @@ impl ChatWidget {
     }
 
     /// Build a placeholder header cell while the session is configuring.
-    fn placeholder_session_header_cell(config: &Config) -> Box<dyn HistoryCell> {
+    fn placeholder_session_header_cell(
+        config: &Config,
+        startup_model: Option<&str>,
+    ) -> Box<dyn HistoryCell> {
+        let model_display_name = startup_model
+            .map(str::trim)
+            .filter(|model| !model.is_empty())
+            .unwrap_or(DEFAULT_MODEL_DISPLAY_NAME);
         let placeholder_style = Style::default().add_modifier(Modifier::DIM | Modifier::ITALIC);
         Box::new(history_cell::SessionHeaderHistoryCell::new_with_style(
-            DEFAULT_MODEL_DISPLAY_NAME.to_string(),
+            model_display_name.to_string(),
             placeholder_style,
             None,
             config.cwd.clone(),
@@ -7331,11 +7339,6 @@ impl ChatWidget {
     #[cfg(test)]
     pub(crate) fn remote_image_urls(&self) -> Vec<String> {
         self.bottom_pane.remote_image_urls()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn pending_thread_approvals(&self) -> &[String] {
-        self.bottom_pane.pending_thread_approvals()
     }
 
     pub(crate) fn show_esc_backtrack_hint(&mut self) {
